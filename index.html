@@ -309,6 +309,16 @@ async function loadSubcategories(id) {
 async function addExpense() {
   const amount = parseFloat(document.getElementById("amount").value);
 
+  if (!amount || amount <= 0) {
+    alert("Enter valid amount");
+    return;
+  }
+
+  if (!selectedUser || !selectedCategory || !selectedSubcategory) {
+    alert("Please select user, category, and subcategory");
+    return;
+  }
+
   try {
     await apiFetch("/expenses", {
       method: "POST",
