@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from fastapi import HTTPException
 
 from database import get_db
 from models import Expense, SubCategory, UserSubCategoryUsage, User, Category
@@ -67,9 +68,28 @@ def simplify_settlements(balances):
 
     return settlements
 
-
 @router.post("/expenses")
 def add_expense(expense: ExpenseCreate, db: Session = Depends(get_db)):
+
+    # ✅ Validate user
+    user = db.get(User, expense.paid_by)
+    if not user:
+        raise HTTPException(status_code=400, detail="Invalid user")
+
+    # ✅ Validate category
+    category = db.get(Category, expense.category_id)
+    if not category:
+        raise HTTPException(status_code=400, detail="Invalid category")
+
+    # ✅ Validate subcategory
+    sub = db.get(SubCategory, expense.subcategory_id)
+    if not sub:
+        raise HTTPException(status_code=400, detail="Invalid subcategory")
+
+    # ✅ Ensure subcategory belongs to category
+    if sub.category_id != expense.category_id:
+        raise HTTPException(status_code=400, detail="Subcategory does not belong to category")
+
     new_expense = Expense(
         amount=expense.amount,
         paid_by=expense.paid_by,
@@ -80,10 +100,8 @@ def add_expense(expense: ExpenseCreate, db: Session = Depends(get_db)):
 
     db.add(new_expense)
 
-    sub = db.get(SubCategory, expense.subcategory_id)
-
-    if sub:
-        sub.usage_count += 1
+    # update usage
+    sub.usage_count += 1
 
     usage = (
         db.query(UserSubCategoryUsage)
